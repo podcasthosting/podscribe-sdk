@@ -2,7 +2,7 @@
 
 [![CI](https://github.com/podcasthosting/podscribe-sdk/actions/workflows/ci.yml/badge.svg)](https://github.com/podcasthosting/podscribe-sdk/actions/workflows/ci.yml)
 
-The official PHP SDK for the [Podscribe](https://www.podscribe.de) API. Upload podcast episodes, get transcripts,
+The official PHP SDK for the API of [podscribe.de](https://www.podscribe.de), the transcription service for podcasts. Upload podcast episodes, get transcripts,
 show notes, title suggestions and chapters, correct them and download them as SRT, VTT, Podlove Simple Chapters,
 Podcasting 2.0 JSON and more.
 

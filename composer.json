@@ -1,6 +1,6 @@
 {
     "name": "podcasthosting/podscribe-sdk",
-    "description": "PHP SDK for the Podscribe API: podcast transcription, show notes, chapters and exports.",
+    "description": "PHP SDK for the Podscribe API of podscribe.de: podcast transcription, show notes, chapters and exports.",
     "type": "library",
     "license": "MIT",
     "keywords": [
