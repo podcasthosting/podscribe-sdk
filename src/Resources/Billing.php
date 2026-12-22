@@ -16,13 +16,10 @@ use Podcasthosting\Podscribe\Support\Data;
 /**
  * Prices, bookings and top-ups of the balance.
  */
-final class Billing
+final readonly class Billing
 {
-    private Connector $connector;
-
-    public function __construct(Connector $connector)
+    public function __construct(private Connector $connector)
     {
-        $this->connector = $connector;
     }
 
     /**
@@ -42,7 +39,7 @@ final class Billing
     {
         return Page::fromResponse(
             $this->connector->get('credit-transactions', ['page' => max(1, $page)]),
-            [CreditTransaction::class, 'fromArray']
+            CreditTransaction::fromArray(...),
         );
     }
 
@@ -58,9 +55,7 @@ final class Billing
         do {
             $result = $this->transactions($page++);
 
-            foreach ($result as $transaction) {
-                yield $transaction;
-            }
+            yield from $result->items;
         } while ($result->hasMorePages());
     }
 

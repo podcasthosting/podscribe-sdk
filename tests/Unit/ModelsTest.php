@@ -12,29 +12,33 @@ use Podcasthosting\Podscribe\Models\Transcription;
 test('a transcription is read with its chapters and dates', function () {
     $transcription = Transcription::fromArray(transcriptionData());
 
-    expect($transcription->getId())->toBe(7)
+    expect($transcription->id)->toBe(7)
         ->and($transcription->isCompleted())->toBeTrue()
         ->and($transcription->hasAiContent())->toBeTrue()
-        ->and($transcription->getChapters()[0]->getFormattedStartTime())->toBe('00:01:05')
-        ->and($transcription->getTranscribedAt()->format('Y-m-d H:i'))->toBe('2026-12-21 10:00');
+        ->and($transcription->chapters[0]->formattedStartTime())->toBe('00:01:05')
+        ->and($transcription->transcribedAt->format('Y-m-d H:i'))->toBe('2026-12-21 10:00');
 });
 
 test('a transcription without a title shows its file name', function () {
-    expect(Transcription::fromArray(transcriptionData(['title' => null]))->getDisplayTitle())->toBe('folge-12.mp3');
+    expect(Transcription::fromArray(transcriptionData(['title' => null]))->displayTitle())->toBe('folge-12.mp3');
 });
 
 test('a response with a field of the wrong type is reported', function () {
     Transcription::fromArray(transcriptionData(['id' => 'sieben']));
 })->throws(UnexpectedResponseException::class, 'The field "id" of the API response is not an integer.');
 
+test('a status the sdk does not know is reported', function () {
+    Transcription::fromArray(transcriptionData(['status' => 'archived']));
+})->throws(UnexpectedResponseException::class, 'The field "status" of the API response is not one of the values of');
+
 test('changing a line returns a changed copy', function () {
     $transcript = Transcript::fromArray(transcriptData());
 
     $changed = $transcript->withCueText(0, 'Hallo ihr alle.');
 
-    expect($changed->getCue(0)->getText())->toBe('Hallo ihr alle.')
-        ->and($transcript->getCue(0)->getText())->toBe('Hallo zusammen.')
-        ->and($changed->getVersion())->toBe($transcript->getVersion());
+    expect($changed->cue(0)->text)->toBe('Hallo ihr alle.')
+        ->and($transcript->cue(0)->text)->toBe('Hallo zusammen.')
+        ->and($changed->version)->toBe($transcript->version);
 });
 
 test('a line the transcript does not have is refused', function () {
@@ -46,7 +50,7 @@ test('the transcript as text names the speakers', function () {
 });
 
 test('a chapter needs a title and a start that is not negative', function (int $start, string $title) {
-    Chapter::create($start, $title);
+    new Chapter($start, $title);
 })->with([
     'negative start' => [-1, 'Intro'],
     'empty title' => [0, '  '],

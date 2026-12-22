@@ -21,7 +21,7 @@ test('an error status becomes its exception with the message of the api', functi
     $client = mockClient(json(['message' => 'Nicht erlaubt.'], $status));
 
     try {
-        podscribe($client)->transcriptions()->get(7);
+        podscribe($client)->transcriptions->get(7);
         $this->fail('No exception was thrown.');
     } catch (ApiException $exception) {
         expect($exception)->toBeInstanceOf($class)
@@ -43,7 +43,7 @@ test('a validation error lists the messages per field', function () {
     $client = mockClient(json(['message' => 'Guthaben reicht nicht.', 'errors' => ['file' => ['Guthaben reicht nicht.']]], 422));
 
     try {
-        podscribe($client)->transcriptions()->rename(7, 'Neu');
+        podscribe($client)->transcriptions->rename(7, 'Neu');
         $this->fail('No exception was thrown.');
     } catch (ValidationException $exception) {
         expect($exception->getErrors())->toBe(['file' => ['Guthaben reicht nicht.']])
@@ -56,7 +56,7 @@ test('a rate limit says how long to wait', function () {
     $client = mockClient(json(['message' => 'Zu oft.'], 429, ['Retry-After' => '1800']));
 
     try {
-        podscribe($client)->transcriptions()->regenerateAiContent(7);
+        podscribe($client)->transcriptions->regenerateAiContent(7);
         $this->fail('No exception was thrown.');
     } catch (RateLimitException $exception) {
         expect($exception->getRetryAfter())->toBe(1800);
@@ -66,16 +66,16 @@ test('a rate limit says how long to wait', function () {
 test('an error without json gets a message of its own', function () {
     $client = mockClient(new Response(502, [], '<html>Bad Gateway</html>'));
 
-    podscribe($client)->transcriptions()->get(7);
+    podscribe($client)->transcriptions->get(7);
 })->throws(ServerException::class, 'The Podscribe API answered with HTTP 502 Bad Gateway.');
 
 test('a network error becomes a transport exception', function () {
     $client = mockClient();
     $client->addException(new NetworkException('Connection refused', new Request('GET', 'https://podscribe.test')));
 
-    podscribe($client)->transcriptions()->get(7);
+    podscribe($client)->transcriptions->get(7);
 })->throws(TransportException::class, 'Connection refused');
 
 test('a success answer without json is reported', function () {
-    podscribe(mockClient(new Response(200, [], 'OK')))->transcriptions()->get(7);
+    podscribe(mockClient(new Response(200, [], 'OK')))->transcriptions->get(7);
 })->throws(UnexpectedResponseException::class);

@@ -14,11 +14,11 @@ use Psr\Http\Message\StreamInterface;
  *
  * @internal
  */
-final class MultipartFile
+final readonly class MultipartFile
 {
-    private string $boundary;
+    public string $boundary;
 
-    private StreamInterface $stream;
+    public StreamInterface $stream;
 
     public function __construct(StreamFactoryInterface $streamFactory, string $field, string $path, ?string $filename = null)
     {
@@ -34,7 +34,7 @@ final class MultipartFile
         }
 
         $this->boundary = 'podscribe-'.bin2hex(random_bytes(16));
-        $filename = $filename ?? basename($path);
+        $filename ??= basename($path);
 
         fwrite($body, '--'.$this->boundary."\r\n");
         fwrite($body, sprintf("Content-Disposition: form-data; name=\"%s\"; filename=\"%s\"\r\n", $field, self::escapeQuoted($filename)));
@@ -47,12 +47,7 @@ final class MultipartFile
         $this->stream = $streamFactory->createStreamFromResource($body);
     }
 
-    public function getStream(): StreamInterface
-    {
-        return $this->stream;
-    }
-
-    public function getContentType(): string
+    public function contentType(): string
     {
         return 'multipart/form-data; boundary='.$this->boundary;
     }

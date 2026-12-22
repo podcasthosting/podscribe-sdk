@@ -7,21 +7,25 @@ namespace Podcasthosting\Podscribe\Models;
 /**
  * The states of a transcription.
  */
-final class TranscriptionStatus
+enum TranscriptionStatus: string
 {
     /** Uploaded, waiting for the recognition. */
-    public const PENDING = 'pending';
+    case Pending = 'pending';
 
     /** The recognition is running. */
-    public const PROCESSING = 'processing';
+    case Processing = 'processing';
 
     /** The transcript is done; the AI content may still follow. */
-    public const COMPLETED = 'completed';
+    case Completed = 'completed';
 
     /** The recognition failed; the charge was refunded. */
-    public const FAILED = 'failed';
+    case Failed = 'failed';
 
-    private function __construct()
+    /**
+     * Whether the transcription is done, successfully or not.
+     */
+    public function isFinished(): bool
     {
+        return $this === self::Completed || $this === self::Failed;
     }
 }

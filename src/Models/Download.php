@@ -7,48 +7,28 @@ namespace Podcasthosting\Podscribe\Models;
 use Podcasthosting\Podscribe\Exceptions\InvalidArgumentException;
 use Podcasthosting\Podscribe\Exceptions\TransportException;
 use Psr\Http\Message\StreamInterface;
+use Stringable;
 
 /**
  * A downloaded file: an export or the audio. The content is read as a stream,
  * so large audio files are not held in memory when saved.
  */
-final class Download
+final readonly class Download implements Stringable
 {
-    private StreamInterface $stream;
-
-    private string $contentType;
-
-    private string $filename;
-
-    public function __construct(StreamInterface $stream, string $contentType, string $filename)
-    {
-        $this->stream = $stream;
-        $this->contentType = $contentType;
-        $this->filename = $filename;
-    }
-
     /**
-     * The file name the API suggests, e.g. `folge-12.srt`.
+     * @param string $filename The file name the API suggests, e.g. `folge-12.srt`.
      */
-    public function getFilename(): string
-    {
-        return $this->filename;
-    }
-
-    public function getContentType(): string
-    {
-        return $this->contentType;
-    }
-
-    public function getStream(): StreamInterface
-    {
-        return $this->stream;
+    public function __construct(
+        public StreamInterface $stream,
+        public string $contentType,
+        public string $filename,
+    ) {
     }
 
     /**
      * The whole content as a string.
      */
-    public function getContents(): string
+    public function contents(): string
     {
         if ($this->stream->isSeekable()) {
             $this->stream->rewind();
@@ -58,7 +38,7 @@ final class Download
     }
 
     /**
-     * Saves the file. A directory as path saves it there under getFilename().
+     * Saves the file. A directory as path saves it there under $filename.
      *
      * @return string The path of the saved file.
      */
@@ -68,11 +48,7 @@ final class Download
             $path = rtrim($path, '/\\').DIRECTORY_SEPARATOR.$this->filename;
         }
 
-        $handle = @fopen($path, 'wb');
-
-        if ($handle === false) {
-            throw new InvalidArgumentException(sprintf('The file "%s" cannot be written.', $path));
-        }
+        $handle = @fopen($path, 'wb') ?: throw new InvalidArgumentException(sprintf('The file "%s" cannot be written.', $path));
 
         try {
             if ($this->stream->isSeekable()) {
@@ -93,6 +69,6 @@ final class Download
 
     public function __toString(): string
     {
-        return $this->getContents();
+        return $this->contents();
     }
 }

@@ -7,6 +7,7 @@ namespace Podcasthosting\Podscribe\Http;
 use Http\Discovery\Exception\NotFoundException as DiscoveryNotFoundException;
 use Http\Discovery\Psr17FactoryDiscovery;
 use Http\Discovery\Psr18ClientDiscovery;
+use JsonException;
 use Podcasthosting\Podscribe\Config;
 use Podcasthosting\Podscribe\Exceptions\ApiException;
 use Podcasthosting\Podscribe\Exceptions\ConfigurationException;
@@ -27,10 +28,8 @@ use Psr\Http\Message\StreamFactoryInterface;
  *
  * @internal
  */
-final class Connector
+final readonly class Connector
 {
-    private Config $config;
-
     private ClientInterface $client;
 
     private RequestFactoryInterface $requestFactory;
@@ -38,13 +37,11 @@ final class Connector
     private StreamFactoryInterface $streamFactory;
 
     public function __construct(
-        Config $config,
+        private Config $config,
         ?ClientInterface $client = null,
         ?RequestFactoryInterface $requestFactory = null,
-        ?StreamFactoryInterface $streamFactory = null
+        ?StreamFactoryInterface $streamFactory = null,
     ) {
-        $this->config = $config;
-
         try {
             $this->client = $client ?? Psr18ClientDiscovery::find();
             $this->requestFactory = $requestFactory ?? Psr17FactoryDiscovery::findRequestFactory();
@@ -96,8 +93,8 @@ final class Connector
     public function upload(string $path, MultipartFile $file): array
     {
         $request = $this->request('POST', $path)
-            ->withHeader('Content-Type', $file->getContentType())
-            ->withBody($file->getStream());
+            ->withHeader('Content-Type', $file->contentType())
+            ->withBody($file->stream);
 
         return $this->decode($this->send($request));
     }
@@ -109,7 +106,7 @@ final class Connector
         return new Download(
             $response->getBody(),
             $response->getHeaderLine('Content-Type'),
-            self::filename($response->getHeaderLine('Content-Disposition'), basename($path))
+            self::filename($response->getHeaderLine('Content-Disposition'), basename($path)),
         );
     }
 
@@ -118,18 +115,16 @@ final class Connector
      */
     private function request(string $method, string $path, array $query = []): RequestInterface
     {
-        $query = array_filter($query, static function ($value): bool {
-            return $value !== null && $value !== '';
-        });
+        $query = array_filter($query, static fn ($value): bool => $value !== null && $value !== '');
 
-        $uri = $this->config->getBaseUrl().'/'.ltrim($path, '/');
+        $uri = $this->config->baseUrl.'/'.ltrim($path, '/');
 
         if ($query !== []) {
             $uri .= '?'.http_build_query($query, '', '&', PHP_QUERY_RFC3986);
         }
 
         return $this->requestFactory->createRequest($method, $uri)
-            ->withHeader('Authorization', 'Bearer '.$this->config->getToken())
+            ->withHeader('Authorization', 'Bearer '.$this->config->token)
             ->withHeader('Accept', 'application/json')
             ->withHeader('User-Agent', 'podscribe-php-sdk/'.Podscribe::VERSION.' PHP/'.PHP_VERSION);
     }
@@ -174,13 +169,11 @@ final class Connector
      */
     private function encode(array $data): string
     {
-        $json = json_encode($data, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_PRESERVE_ZERO_FRACTION);
-
-        if ($json === false) {
-            throw new InvalidArgumentException('The request data cannot be encoded as JSON: '.json_last_error_msg());
+        try {
+            return json_encode($data, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_PRESERVE_ZERO_FRACTION);
+        } catch (JsonException $exception) {
+            throw new InvalidArgumentException('The request data cannot be encoded as JSON: '.$exception->getMessage(), 0, $exception);
         }
-
-        return $json;
     }
 
     private static function filename(string $disposition, string $fallback): string

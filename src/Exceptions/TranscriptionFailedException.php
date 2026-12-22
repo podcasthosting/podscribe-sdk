@@ -12,14 +12,9 @@ use RuntimeException;
  */
 class TranscriptionFailedException extends RuntimeException implements PodscribeException
 {
-    /** @var Transcription */
-    private $transcription;
-
-    public function __construct(Transcription $transcription)
+    public function __construct(private readonly Transcription $transcription)
     {
-        parent::__construct($transcription->getErrorMessage() ?? sprintf('Transcription %d failed.', $transcription->getId()));
-
-        $this->transcription = $transcription;
+        parent::__construct($transcription->errorMessage ?? sprintf('Transcription %d failed.', $transcription->id));
     }
 
     public function getTranscription(): Transcription

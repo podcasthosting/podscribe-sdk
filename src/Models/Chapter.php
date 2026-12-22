@@ -10,18 +10,18 @@ use Podcasthosting\Podscribe\Support\Data;
 /**
  * A chapter mark of an episode.
  */
-final class Chapter
+final readonly class Chapter
 {
-    private ?int $id = null;
-
-    private int $startTime;
-
-    private string $title;
-
-    private ?string $summary;
-
-    private function __construct(int $startTime, string $title, ?string $summary)
-    {
+    /**
+     * @param int $startTime Start in seconds from the beginning of the episode.
+     * @param int|null $id Null for a chapter that is not saved yet.
+     */
+    public function __construct(
+        public int $startTime,
+        public string $title,
+        public ?string $summary = null,
+        public ?int $id = null,
+    ) {
         if ($startTime < 0) {
             throw new InvalidArgumentException('The start of a chapter cannot be negative.');
         }
@@ -29,20 +29,6 @@ final class Chapter
         if (trim($title) === '') {
             throw new InvalidArgumentException('A chapter needs a title.');
         }
-
-        $this->startTime = $startTime;
-        $this->title = $title;
-        $this->summary = $summary;
-    }
-
-    /**
-     * A new chapter for Transcriptions::replaceChapters().
-     *
-     * @param int $startTime Start in seconds from the beginning of the episode.
-     */
-    public static function create(int $startTime, string $title, ?string $summary = null): self
-    {
-        return new self($startTime, $title, $summary);
     }
 
     /**
@@ -50,44 +36,20 @@ final class Chapter
      */
     public static function fromArray(array $data): self
     {
-        $chapter = new self(Data::int($data, 'start_time'), Data::string($data, 'title'), Data::nullableString($data, 'summary'));
-        $chapter->id = Data::nullableInt($data, 'id');
-
-        return $chapter;
-    }
-
-    /**
-     * Null for a chapter that is not saved yet.
-     */
-    public function getId(): ?int
-    {
-        return $this->id;
-    }
-
-    /**
-     * Start in seconds from the beginning of the episode.
-     */
-    public function getStartTime(): int
-    {
-        return $this->startTime;
+        return new self(
+            startTime: Data::int($data, 'start_time'),
+            title: Data::string($data, 'title'),
+            summary: Data::nullableString($data, 'summary'),
+            id: Data::nullableInt($data, 'id'),
+        );
     }
 
     /**
      * Start as HH:MM:SS.
      */
-    public function getFormattedStartTime(): string
+    public function formattedStartTime(): string
     {
         return sprintf('%02d:%02d:%02d', intdiv($this->startTime, 3600), intdiv($this->startTime % 3600, 60), $this->startTime % 60);
-    }
-
-    public function getTitle(): string
-    {
-        return $this->title;
-    }
-
-    public function getSummary(): ?string
-    {
-        return $this->summary;
     }
 
     /**

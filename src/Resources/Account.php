@@ -12,13 +12,10 @@ use Podcasthosting\Podscribe\Support\Data;
 /**
  * The account the token belongs to.
  */
-final class Account
+final readonly class Account
 {
-    private Connector $connector;
-
-    public function __construct(Connector $connector)
+    public function __construct(private Connector $connector)
     {
-        $this->connector = $connector;
     }
 
     /**
@@ -35,9 +32,7 @@ final class Account
      */
     public function update(?string $name = null, ?string $locale = null): User
     {
-        $attributes = array_filter(['name' => $name, 'locale' => $locale], static function (?string $value): bool {
-            return $value !== null;
-        });
+        $attributes = array_filter(['name' => $name, 'locale' => $locale], static fn (?string $value): bool => $value !== null);
 
         if ($attributes === []) {
             throw new InvalidArgumentException('Give a name or a locale to change.');

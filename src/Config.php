@@ -11,7 +11,7 @@ use Podcasthosting\Podscribe\Exceptions\ConfigurationException;
 /**
  * Token and address of the API.
  */
-final class Config
+final readonly class Config
 {
     public const DEFAULT_BASE_URL = 'https://www.podscribe.de/api/v1';
 
@@ -19,11 +19,11 @@ final class Config
 
     public const ENV_BASE_URL = 'PODSCRIBE_BASE_URL';
 
-    private string $token;
+    public string $token;
 
-    private string $baseUrl;
+    public string $baseUrl;
 
-    public function __construct(string $token, ?string $baseUrl = null)
+    public function __construct(#[\SensitiveParameter] string $token, ?string $baseUrl = null)
     {
         if (trim($token) === '') {
             throw new ConfigurationException(sprintf('The API token is missing. Create one under Settings → API tokens and set %s.', self::ENV_TOKEN));
@@ -64,18 +64,8 @@ final class Config
 
         return new self(
             self::read(self::ENV_TOKEN, $values) ?? '',
-            self::read(self::ENV_BASE_URL, $values)
+            self::read(self::ENV_BASE_URL, $values),
         );
-    }
-
-    public function getToken(): string
-    {
-        return $this->token;
-    }
-
-    public function getBaseUrl(): string
-    {
-        return $this->baseUrl;
     }
 
     /**

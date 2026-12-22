@@ -12,27 +12,21 @@ use RuntimeException;
  */
 class ApiException extends RuntimeException implements PodscribeException
 {
-    /** @var ResponseInterface */
-    private $response;
-
-    /** @var array<mixed> */
-    private $body;
-
     /**
-     * @param array<mixed> $body
+     * @param array<mixed> $body The decoded JSON body of the error response.
      */
-    final public function __construct(string $message, ResponseInterface $response, array $body = [])
-    {
+    final public function __construct(
+        string $message,
+        private readonly ResponseInterface $response,
+        private readonly array $body = [],
+    ) {
         parent::__construct($message, $response->getStatusCode());
-
-        $this->response = $response;
-        $this->body = $body;
     }
 
     /**
      * Creates the exception that fits the status of the response.
      */
-    public static function fromResponse(ResponseInterface $response): self
+    public static function fromResponse(ResponseInterface $response): static
     {
         $response->getBody()->rewind();
         $decoded = json_decode((string) $response->getBody(), true);
@@ -43,7 +37,16 @@ class ApiException extends RuntimeException implements PodscribeException
             ? $body['message']
             : sprintf('The Podscribe API answered with HTTP %d %s.', $status, $response->getReasonPhrase());
 
-        $class = self::classForStatus($status);
+        $class = match (true) {
+            $status === 401 => AuthenticationException::class,
+            $status === 403 => AuthorizationException::class,
+            $status === 404 => NotFoundException::class,
+            $status === 409 => ConflictException::class,
+            $status === 422 => ValidationException::class,
+            $status === 429 => RateLimitException::class,
+            $status >= 500 => ServerException::class,
+            default => static::class,
+        };
 
         return new $class($message, $response, $body);
     }
@@ -66,41 +69,5 @@ class ApiException extends RuntimeException implements PodscribeException
     public function getBody(): array
     {
         return $this->body;
-    }
-
-    /**
-     * @return class-string<self>
-     */
-    private static function classForStatus(int $status): string
-    {
-        if ($status === 401) {
-            return AuthenticationException::class;
-        }
-
-        if ($status === 403) {
-            return AuthorizationException::class;
-        }
-
-        if ($status === 404) {
-            return NotFoundException::class;
-        }
-
-        if ($status === 409) {
-            return ConflictException::class;
-        }
-
-        if ($status === 422) {
-            return ValidationException::class;
-        }
-
-        if ($status === 429) {
-            return RateLimitException::class;
-        }
-
-        if ($status >= 500) {
-            return ServerException::class;
-        }
-
-        return self::class;
     }
 }

@@ -167,6 +167,23 @@ final class Data
         return $items;
     }
 
+    /**
+     * @template T of \BackedEnum
+     * @param array<mixed> $data
+     * @param class-string<T> $enum
+     * @return T
+     */
+    public static function enum(array $data, string $key, string $enum): \BackedEnum
+    {
+        $case = $enum::tryFrom(self::string($data, $key));
+
+        if ($case === null) {
+            throw self::unexpected($key, 'one of the values of '.$enum);
+        }
+
+        return $case;
+    }
+
     private static function unexpected(string $key, string $expected): UnexpectedResponseException
     {
         return new UnexpectedResponseException(sprintf('The field "%s" of the API response is not %s.', $key, $expected));

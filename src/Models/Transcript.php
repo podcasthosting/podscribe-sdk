@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Podcasthosting\Podscribe\Models;
 
+use Countable;
 use Podcasthosting\Podscribe\Exceptions\InvalidArgumentException;
 use Podcasthosting\Podscribe\Support\Data;
 
@@ -11,25 +12,18 @@ use Podcasthosting\Podscribe\Support\Data;
  * The lines of a transcript with their speakers. Immutable: change lines with
  * withCue()/withCueText() and save the result with Transcriptions::saveTranscript().
  */
-final class Transcript
+final readonly class Transcript implements Countable
 {
-    private string $version;
-
-    /** @var array<string, string> */
-    private array $speakers;
-
-    /** @var list<Cue> */
-    private array $cues;
-
     /**
-     * @param array<string, string> $speakers
+     * @param string $version The version it was loaded at; a save based on an older one fails with a ConflictException.
+     * @param array<string, string> $speakers Speaker id => display name, in the order of first appearance.
      * @param list<Cue> $cues
      */
-    private function __construct(string $version, array $speakers, array $cues)
-    {
-        $this->version = $version;
-        $this->speakers = $speakers;
-        $this->cues = $cues;
+    public function __construct(
+        public string $version,
+        public array $speakers,
+        public array $cues,
+    ) {
     }
 
     /**
@@ -44,53 +38,23 @@ final class Transcript
         }
 
         return new self(
-            Data::string($data, 'version'),
-            $speakers,
-            array_map([Cue::class, 'fromArray'], Data::listOfArrays($data, 'cues'))
+            version: Data::string($data, 'version'),
+            speakers: $speakers,
+            cues: array_map(Cue::fromArray(...), Data::listOfArrays($data, 'cues')),
         );
-    }
-
-    /**
-     * The version the transcript was loaded at. A save based on an older version fails with a ConflictException.
-     */
-    public function getVersion(): string
-    {
-        return $this->version;
-    }
-
-    /**
-     * Speaker id => display name, in the order of first appearance.
-     *
-     * @return array<string, string>
-     */
-    public function getSpeakers(): array
-    {
-        return $this->speakers;
     }
 
     /**
      * The display name of a speaker id, or null for an unknown one.
      */
-    public function getSpeakerName(?string $speakerId): ?string
+    public function speakerName(?string $speakerId): ?string
     {
         return $speakerId !== null ? ($this->speakers[$speakerId] ?? null) : null;
     }
 
-    /**
-     * @return list<Cue>
-     */
-    public function getCues(): array
+    public function cue(int $index): Cue
     {
-        return $this->cues;
-    }
-
-    public function getCue(int $index): Cue
-    {
-        if (! isset($this->cues[$index])) {
-            throw new InvalidArgumentException(sprintf('The transcript has no line %d.', $index));
-        }
-
-        return $this->cues[$index];
+        return $this->cues[$index] ?? throw new InvalidArgumentException(sprintf('The transcript has no line %d.', $index));
     }
 
     public function count(): int
@@ -103,15 +67,12 @@ final class Transcript
      */
     public function withCue(int $index, Cue $cue): self
     {
-        $this->getCue($index);
+        $this->cue($index);
 
         $cues = $this->cues;
         $cues[$index] = $cue;
 
-        $transcript = clone $this;
-        $transcript->cues = array_values($cues);
-
-        return $transcript;
+        return new self($this->version, $this->speakers, array_values($cues));
     }
 
     /**
@@ -119,7 +80,7 @@ final class Transcript
      */
     public function withCueText(int $index, string $text): self
     {
-        return $this->withCue($index, $this->getCue($index)->withText($text));
+        return $this->withCue($index, $this->cue($index)->withText($text));
     }
 
     /**
@@ -127,13 +88,10 @@ final class Transcript
      */
     public function toText(): string
     {
-        $lines = [];
+        return implode("\n", array_map(function (Cue $cue): string {
+            $name = $this->speakerName($cue->speaker);
 
-        foreach ($this->cues as $cue) {
-            $name = $this->getSpeakerName($cue->getSpeaker());
-            $lines[] = $name !== null ? $name.': '.$cue->getText() : $cue->getText();
-        }
-
-        return implode("\n", $lines);
+            return $name !== null ? $name.': '.$cue->text : $cue->text;
+        }, $this->cues));
     }
 }

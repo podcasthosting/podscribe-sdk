@@ -15,29 +15,19 @@ use Podcasthosting\Podscribe\Support\Data;
  * @template T
  * @implements IteratorAggregate<int, T>
  */
-final class Page implements Countable, IteratorAggregate
+final readonly class Page implements Countable, IteratorAggregate
 {
-    /** @var list<T> */
-    private array $items;
-
-    private int $currentPage;
-
-    private int $lastPage;
-
-    private int $perPage;
-
-    private int $total;
-
     /**
      * @param list<T> $items
+     * @param int $total The number of items on all pages.
      */
-    private function __construct(array $items, int $currentPage, int $lastPage, int $perPage, int $total)
-    {
-        $this->items = $items;
-        $this->currentPage = $currentPage;
-        $this->lastPage = $lastPage;
-        $this->perPage = $perPage;
-        $this->total = $total;
+    public function __construct(
+        public array $items,
+        public int $currentPage,
+        public int $lastPage,
+        public int $perPage,
+        public int $total,
+    ) {
     }
 
     /**
@@ -51,43 +41,12 @@ final class Page implements Countable, IteratorAggregate
         $meta = Data::array($response, 'meta');
 
         return new self(
-            array_map($mapItem, Data::listOfArrays($response, 'data')),
-            Data::int($meta, 'current_page'),
-            Data::int($meta, 'last_page'),
-            Data::int($meta, 'per_page'),
-            Data::int($meta, 'total')
+            items: array_map($mapItem, Data::listOfArrays($response, 'data')),
+            currentPage: Data::int($meta, 'current_page'),
+            lastPage: Data::int($meta, 'last_page'),
+            perPage: Data::int($meta, 'per_page'),
+            total: Data::int($meta, 'total'),
         );
-    }
-
-    /**
-     * @return list<T>
-     */
-    public function getItems(): array
-    {
-        return $this->items;
-    }
-
-    public function getCurrentPage(): int
-    {
-        return $this->currentPage;
-    }
-
-    public function getLastPage(): int
-    {
-        return $this->lastPage;
-    }
-
-    public function getPerPage(): int
-    {
-        return $this->perPage;
-    }
-
-    /**
-     * The number of items on all pages.
-     */
-    public function getTotal(): int
-    {
-        return $this->total;
     }
 
     public function hasMorePages(): bool

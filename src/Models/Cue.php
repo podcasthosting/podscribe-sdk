@@ -9,25 +9,21 @@ use Podcasthosting\Podscribe\Support\Data;
 /**
  * One line of a transcript. Immutable: the with…() methods return a changed copy.
  */
-final class Cue
+final readonly class Cue
 {
-    private ?float $start;
-
-    private ?float $end;
-
-    private ?string $speaker;
-
-    private string $text;
-
-    private bool $speakerLocked;
-
-    private function __construct(?float $start, ?float $end, ?string $speaker, string $text, bool $speakerLocked)
-    {
-        $this->start = $start;
-        $this->end = $end;
-        $this->speaker = $speaker;
-        $this->text = $text;
-        $this->speakerLocked = $speakerLocked;
+    /**
+     * @param float|null $start Start in seconds.
+     * @param float|null $end End in seconds.
+     * @param string|null $speaker The speaker id, e.g. `SPEAKER_00`; the name is in Transcript::$speakers.
+     * @param bool $speakerLocked A line with several voices; its speaker cannot be changed.
+     */
+    public function __construct(
+        public ?float $start,
+        public ?float $end,
+        public ?string $speaker,
+        public string $text,
+        public bool $speakerLocked = false,
+    ) {
     }
 
     /**
@@ -36,49 +32,12 @@ final class Cue
     public static function fromArray(array $data): self
     {
         return new self(
-            Data::nullableFloat($data, 'start'),
-            Data::nullableFloat($data, 'end'),
-            Data::nullableString($data, 'speaker'),
-            Data::string($data, 'text'),
-            Data::bool($data, 'speakerLocked')
+            start: Data::nullableFloat($data, 'start'),
+            end: Data::nullableFloat($data, 'end'),
+            speaker: Data::nullableString($data, 'speaker'),
+            text: Data::string($data, 'text'),
+            speakerLocked: Data::bool($data, 'speakerLocked'),
         );
-    }
-
-    /**
-     * Start in seconds.
-     */
-    public function getStart(): ?float
-    {
-        return $this->start;
-    }
-
-    /**
-     * End in seconds.
-     */
-    public function getEnd(): ?float
-    {
-        return $this->end;
-    }
-
-    /**
-     * The speaker id, e.g. `SPEAKER_00`; the name is in Transcript::getSpeakers().
-     */
-    public function getSpeaker(): ?string
-    {
-        return $this->speaker;
-    }
-
-    public function getText(): string
-    {
-        return $this->text;
-    }
-
-    /**
-     * A line with several voices; its speaker cannot be changed.
-     */
-    public function isSpeakerLocked(): bool
-    {
-        return $this->speakerLocked;
     }
 
     /**
@@ -86,20 +45,14 @@ final class Cue
      */
     public function withText(string $text): self
     {
-        $cue = clone $this;
-        $cue->text = $text;
-
-        return $cue;
+        return new self($this->start, $this->end, $this->speaker, $text, $this->speakerLocked);
     }
 
     /**
-     * The line with another speaker id from Transcript::getSpeakers().
+     * The line with another speaker id from Transcript::$speakers.
      */
     public function withSpeaker(?string $speaker): self
     {
-        $cue = clone $this;
-        $cue->speaker = $speaker;
-
-        return $cue;
+        return new self($this->start, $this->end, $speaker, $this->text, $this->speakerLocked);
     }
 }

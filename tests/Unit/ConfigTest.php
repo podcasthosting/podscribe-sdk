@@ -24,8 +24,8 @@ test('the token and the base url are read from a .env file', function () {
 
     $config = Config::fromEnvironment($this->directory);
 
-    expect($config->getToken())->toBe('1|abc')
-        ->and($config->getBaseUrl())->toBe('https://staging.podscribe.de/api/v1');
+    expect($config->token)->toBe('1|abc')
+        ->and($config->baseUrl)->toBe('https://staging.podscribe.de/api/v1');
 });
 
 test('reading the .env file leaves the environment of the process alone', function () {
@@ -41,11 +41,11 @@ test('a variable of the environment wins over the .env file', function () {
     file_put_contents($this->directory.'/.env', "PODSCRIBE_API_TOKEN=1|from-file\n");
     putenv('PODSCRIBE_API_TOKEN=1|from-env');
 
-    expect(Config::fromEnvironment($this->directory)->getToken())->toBe('1|from-env');
+    expect(Config::fromEnvironment($this->directory)->token)->toBe('1|from-env');
 });
 
 test('the production api is the default base url', function () {
-    expect((new Config('1|abc'))->getBaseUrl())->toBe(Config::DEFAULT_BASE_URL);
+    expect((new Config('1|abc'))->baseUrl)->toBe(Config::DEFAULT_BASE_URL);
 });
 
 test('a missing token is refused', function () {

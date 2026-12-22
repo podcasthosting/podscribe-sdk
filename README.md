@@ -4,8 +4,8 @@ The official PHP SDK for the [Podscribe](https://www.podscribe.de) API. Upload p
 show notes, title suggestions and chapters, correct them and download them as SRT, VTT, Podlove Simple Chapters,
 Podcasting 2.0 JSON and more.
 
-- PHP 7.4 or newer
-- Object-oriented: typed, immutable models instead of arrays
+- PHP 8.2 or newer
+- Object-oriented: readonly models and enums instead of arrays
 - Every error is an exception you can catch
 - Works with any PSR-18 HTTP client (Guzzle, Symfony HttpClient, …)
 - Token from a `.env` file or the environment
@@ -68,19 +68,20 @@ $podscribe = new Podscribe(new Config('1|your-token'), new \GuzzleHttp\Client(['
 ### Upload an episode and wait for the result
 
 ```php
-$transcriptions = $podscribe->transcriptions();
+$transcriptions = $podscribe->transcriptions;
 
 $transcription = $transcriptions->upload('/path/to/episode-12.mp3');
+echo $transcription->status->value; // "pending"
 
-// Polls every 10 seconds, for up to one hour. true also waits for show notes, titles and chapters.
-$transcription = $transcriptions->waitUntilCompleted($transcription, 3600, 10, true);
+// Polls every 10 seconds, for up to one hour, and also waits for show notes, titles and chapters.
+$transcription = $transcriptions->waitUntilCompleted($transcription, withAiContent: true);
 
-echo $transcription->getLanguage();          // "de"
-echo $transcription->getShownotes();         // HTML for your RSS feed
-print_r($transcription->getTitleSuggestions());
+echo $transcription->language;            // "de"
+echo $transcription->shownotes;           // HTML for your RSS feed
+print_r($transcription->titleSuggestions);
 
-foreach ($transcription->getChapters() as $chapter) {
-    echo $chapter->getFormattedStartTime().' '.$chapter->getTitle().PHP_EOL;
+foreach ($transcription->chapters as $chapter) {
+    echo $chapter->formattedStartTime().' '.$chapter->title.PHP_EOL;
 }
 ```
 
@@ -92,12 +93,12 @@ refunded if it fails.
 ```php
 use Podcasthosting\Podscribe\Models\TranscriptionStatus;
 
-$page = $transcriptions->list(1, 'coffee', TranscriptionStatus::COMPLETED);
+$page = $transcriptions->list(search: 'coffee', status: TranscriptionStatus::Completed);
 
-echo $page->getTotal();
+echo $page->total;
 
 foreach ($page as $transcription) {
-    echo $transcription->getDisplayTitle().PHP_EOL;
+    echo $transcription->displayTitle().' '.$transcription->status->value.PHP_EOL;
 }
 
 // All of them, loaded page by page as needed:
@@ -119,13 +120,13 @@ $transcriptions->regenerateAiContent(7);
 
 ### Correct the transcript
 
-Models are immutable: `with…()` returns a changed copy.
+Models are readonly: `with…()` returns a changed copy.
 
 ```php
 $transcript = $transcriptions->transcript(7);
 
-foreach ($transcript->getCues() as $index => $cue) {
-    printf("[%s] %s: %s\n", $cue->getStart(), $transcript->getSpeakerName($cue->getSpeaker()), $cue->getText());
+foreach ($transcript->cues as $index => $cue) {
+    printf("[%s] %s: %s\n", $cue->start, $transcript->speakerName($cue->speaker), $cue->text);
 }
 
 $transcript = $transcript->withCueText(0, 'Hello everybody.');
@@ -143,8 +144,8 @@ An empty text removes a line. If someone changed the transcript meanwhile, `save
 use Podcasthosting\Podscribe\Models\Chapter;
 
 $transcriptions->replaceChapters(7, [
-    Chapter::create(0, 'Intro'),
-    Chapter::create(125, 'Roasting', 'From the green bean to the roast'),
+    new Chapter(0, 'Intro'),
+    new Chapter(125, 'Roasting', summary: 'From the green bean to the roast'),
 ]);
 
 $chapters = $transcriptions->chapters(7);
@@ -153,40 +154,42 @@ $chapters = $transcriptions->chapters(7);
 ### Downloads
 
 ```php
-use Podcasthosting\Podscribe\Models\ExportFormat;
+use Podcasthosting\Podscribe\Models\ChapterFormat;
+use Podcasthosting\Podscribe\Models\ShownotesFormat;
+use Podcasthosting\Podscribe\Models\TranscriptFormat;
 
-$transcriptions->downloadTranscript(7, ExportFormat::TRANSCRIPT_VTT)->saveTo(__DIR__.'/exports'); // directory or file
-$transcriptions->downloadChapters(7, ExportFormat::CHAPTERS_PSC)->saveTo(__DIR__.'/chapters.xml');
+$transcriptions->downloadTranscript(7, TranscriptFormat::Vtt)->saveTo(__DIR__.'/exports'); // directory or file
+$transcriptions->downloadChapters(7, ChapterFormat::Psc)->saveTo(__DIR__.'/chapters.xml');
 
-$html = $transcriptions->downloadShownotes(7, ExportFormat::SHOWNOTES_HTML)->getContents();
+$html = $transcriptions->downloadShownotes(7, ShownotesFormat::Html)->contents();
 
 $transcriptions->downloadAudio(7)->saveTo('/tmp'); // streamed to disk
 ```
 
 | Method | Formats |
 | --- | --- |
-| `downloadTranscript()` | `srt`, `vtt`, `txt`, `json` (Podcasting 2.0) |
-| `downloadChapters()` | `psc` (Podlove Simple Chapters), `json` (Podcasting 2.0), `txt` |
-| `downloadShownotes()` | `html`, `txt` |
+| `downloadTranscript()` | `TranscriptFormat::Srt`, `Vtt`, `Txt`, `Json` (Podcasting 2.0) |
+| `downloadChapters()` | `ChapterFormat::Psc` (Podlove Simple Chapters), `Json` (Podcasting 2.0), `Txt` |
+| `downloadShownotes()` | `ShownotesFormat::Html`, `Txt` |
 
 ### Account and balance
 
 ```php
-$user = $podscribe->account()->get();
-echo $user->getCreditBalance(); // euro cents
+$user = $podscribe->account->get();
+echo $user->creditBalance; // euro cents
 
-$podscribe->account()->update('Anna', 'en'); // name, language of the API messages
+$podscribe->account->update(name: 'Anna', locale: 'en'); // locale: language of the API messages
 
-$pricing = $podscribe->billing()->pricing();
+$pricing = $podscribe->billing->pricing();
 echo $pricing->costFor(3600); // cost of a one-hour episode in euro cents
 
-foreach ($podscribe->billing()->allTransactions() as $transaction) {
-    echo $transaction->getType().' '.$transaction->getAmount().PHP_EOL;
+foreach ($podscribe->billing->allTransactions() as $transaction) {
+    echo $transaction->type->name.' '.$transaction->amount.PHP_EOL; // e.g. "Purchase 2500"
 }
 
 // Top up 25 €: open the URL in a browser to pay.
-$checkout = $podscribe->billing()->checkout(2500);
-header('Location: '.$checkout->getUrl());
+$checkout = $podscribe->billing->checkout(2500);
+header('Location: '.$checkout->url);
 ```
 
 Amounts are always euro cents, times are seconds.
