@@ -44,6 +44,25 @@ test('a variable of the environment wins over the .env file', function () {
     expect(Config::fromEnvironment($this->directory)->token)->toBe('1|from-env');
 });
 
+test('a missing .env file is skipped without a php warning', function () {
+    putenv('PODSCRIBE_API_TOKEN=1|from-env');
+    $warnings = [];
+    set_error_handler(function (int $level, string $message) use (&$warnings): bool {
+        $warnings[] = $message;
+
+        return true;
+    });
+
+    try {
+        $config = Config::fromEnvironment($this->directory);
+    } finally {
+        restore_error_handler();
+    }
+
+    expect($config->token)->toBe('1|from-env')
+        ->and($warnings)->toBe([]);
+});
+
 test('the production api is the default base url', function () {
     expect((new Config('1|abc'))->baseUrl)->toBe(Config::DEFAULT_BASE_URL);
 });

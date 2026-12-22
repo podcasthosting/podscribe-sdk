@@ -55,6 +55,11 @@ final readonly class Config
                 throw new ConfigurationException(sprintf('The directory "%s" does not exist.', $directory));
             }
 
+            // Checked here: phpdotenv reports a missing file as a (suppressed) PHP warning.
+            if (! is_file($directory.DIRECTORY_SEPARATOR.$file)) {
+                return new self(self::read(self::ENV_TOKEN, []) ?? '', self::read(self::ENV_BASE_URL, []));
+            }
+
             try {
                 $values = Dotenv::createArrayBacked($directory, $file)->safeLoad();
             } catch (DotenvException $exception) {
