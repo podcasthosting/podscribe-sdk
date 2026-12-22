@@ -242,6 +242,18 @@ The API sends its messages in the language of the account (`de` or `en`).
 
 All endpoints are documented at [podscribe.de/docs/api](https://www.podscribe.de/docs/api).
 
+## MCP server
+
+Podscribe also runs an MCP server at `https://www.podscribe.de/mcp`, so AI assistants can work with your transcriptions. It offers the same functions as the API, except uploads and audio downloads.
+
+- **Claude, ChatGPT and other chat apps:** add the URL as a custom connector and sign in with your Podscribe account (OAuth). You can disconnect the app at any time under *Settings → API tokens*.
+- **Developer tools:** send the same API token you use for this SDK. A read-only token sees only the reading tools.
+
+```bash
+claude mcp add --transport http podscribe https://www.podscribe.de/mcp \
+    --header "Authorization: Bearer $PODSCRIBE_API_TOKEN"
+```
+
 ## Development
 
 ```bash
